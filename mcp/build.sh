@@ -5,7 +5,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 "$root/scripts/sync.sh" >/dev/null
-exec "$root/scripts/frame.sh" -C mcp '; set -e; mkdir -p build
+exec "$root/scripts/frame.sh" -C mcp 'set -e; mkdir -p build
 . ../scripts/openvr.sh
 flags="-std=c++17 -O2 -Wall -Wextra -Wno-missing-field-initializers"
 g++ $flags -DFT_PROBE_ONLY -o build/ft-aicursor-probe aicursor/ft-aicursor.cpp
