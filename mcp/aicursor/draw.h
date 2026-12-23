@@ -78,7 +78,7 @@ public:
         vr::TrackedDevicePose_t poses[vr::k_unMaxTrackedDeviceCount];
         vr::VRSystem()->GetDeviceToAbsoluteTrackingPose(vr::TrackingUniverseStanding, 0, poses, vr::k_unMaxTrackedDeviceCount);
         const vr::HmdMatrix34_t hmd = poses[vr::k_unTrackedDeviceIndex_Hmd].bPoseIsValid ? poses[vr::k_unTrackedDeviceIndex_Hmd].mDeviceToAbsoluteTracking : vr::HmdMatrix34_t{};
-        for (const Client &c : world.clients) Put(c, world, now, hmd);
+        for (const Client &c : world.clients) Put(c, world, now, hmd, poses);
         for (auto it = overlays_.begin(); it != overlays_.end();) {
             if (!world.Find(it->first)) {
                 Forget(it->second);
@@ -195,7 +195,8 @@ private:
         p.colour[0] = c.colour[0], p.colour[1] = c.colour[1], p.colour[2] = c.colour[2];
     }
 
-    void Put(const Client &c, const World &world, double now, const vr::HmdMatrix34_t &hmd) {
+    void Put(const Client &c, World &world, double now, const vr::HmdMatrix34_t &hmd,
+             const vr::TrackedDevicePose_t *poses) {
         Pair &p = overlays_[c.id];
         const double alpha = world.DrawnAlpha(c, now);
         if (alpha <= 0.01 || c.to.kind == Where::kNone) {
@@ -226,6 +227,9 @@ private:
                 if (type == vr::VROverlayTransform_Absolute) {
                     vr::ETrackingUniverseOrigin origin = vr::TrackingUniverseStanding;
                     if ((err = ov->GetOverlayTransformAbsolute(panel->handle, &origin, &at)) == vr::VROverlayError_None) {
+                        PanelPose pose;
+                        pose.ok = true, pose.abs = FromVr(at), pose.surface = s;
+                        world.SetPanel(t.panel, pose);
                         const vr::HmdMatrix34_t to = ToVr(points::Then(FromVr(at), on));
                         err = ov->SetOverlayTransformAbsolute(p.mark, origin, &to);
                         vr::HmdMatrix34_t lab = to;
@@ -235,6 +239,13 @@ private:
                 } else if (type == vr::VROverlayTransform_TrackedDeviceRelative) {
                     vr::TrackedDeviceIndex_t device = vr::k_unTrackedDeviceIndexInvalid;
                     if ((err = ov->GetOverlayTransformTrackedDeviceRelative(panel->handle, &device, &at)) == vr::VROverlayError_None) {
+                        if (poses && device < vr::k_unMaxTrackedDeviceCount && poses[device].bPoseIsValid) {
+                            PanelPose pose;
+                            pose.ok = true;
+                            pose.abs = points::Then(FromVr(poses[device].mDeviceToAbsoluteTracking), FromVr(at));
+                            pose.surface = s;
+                            world.SetPanel(t.panel, pose);
+                        }
                         const vr::HmdMatrix34_t to = ToVr(points::Then(FromVr(at), on));
                         err = ov->SetOverlayTransformTrackedDeviceRelative(p.mark, device, &to);
                         vr::HmdMatrix34_t lab = to;

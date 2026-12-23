@@ -21,6 +21,10 @@ class FrametopBackend(abc.ABC):
     @abc.abstractmethod
     async def aicursor_ask(self, cmd: str) -> str | None: ...
 
+    async def space3d_ask(self, cmd: str) -> str | None:
+        """Optional @ft_space3d. Nobody listening is fine."""
+        return None
+
     @abc.abstractmethod
     async def clip_get(self) -> tuple[str | None, str]:
         """(text, error) with error in {ok, empty, password, nodesktop, error}."""
@@ -89,6 +93,9 @@ class RecordingBackend(FrametopBackend):
 
     async def aicursor_ask(self, cmd: str) -> str | None:
         return self._reply("aicursor_ask", (cmd,), "ok")
+
+    async def space3d_ask(self, cmd: str) -> str | None:
+        return self._reply("space3d_ask", (cmd,), None)
 
     async def clip_get(self) -> tuple[str | None, str]:
         got = self._reply("clip_get", (), (None, "empty"))

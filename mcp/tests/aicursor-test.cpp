@@ -40,6 +40,10 @@ static void protocol() {
     check("color", c.kind == Kind::kColor && near(c.colour[0], 0.2, 1e-6) && near(c.colour[1], 0.8, 1e-6));
     check("kill unkill status quit", Parse("kill").kind == Kind::kKill && Parse("unkill").kind == Kind::kUnkill &&
                                          Parse("status").kind == Kind::kStatus && Parse("quit").kind == Kind::kQuit);
+    check("idle seconds", Parse("idle 0").kind == Kind::kIdle && near(Parse("idle 0").x, 0) &&
+                              Parse("{\"cmd\":\"idle\",\"seconds\":12}").kind == Kind::kIdle &&
+                              near(Parse("{\"cmd\":\"idle\",\"seconds\":12}").x, 12));
+    check("a negative idle is refused", Parse("idle -1").kind == Kind::kBad);
     check("an empty line is refused", Parse("").kind == Kind::kBad && Parse("   ").kind == Kind::kBad);
     check("a bad id is refused", Parse("show 1bad").kind == Kind::kBad && Parse("hide").kind == Kind::kBad);
     check("xy outside 0..1 is refused", Parse("move c1 panel frametop.screen.0 1.5 0").kind == Kind::kBad);
@@ -82,6 +86,16 @@ static void world() {
     w.Find("c1")->shown = true;
     w.Tick(4 + kIdleS + 0.01);
     check("idle timeout hides a client", !w.Find("c1")->shown);
+    check("idle 0 is accepted", w.Apply(Parse("idle 0"), 5, err) && w.idle_s == 0);
+    w.Find("c1")->idle_at = 5;
+    w.Find("c1")->shown = true;
+    w.Tick(5 + kIdleS + 10);
+    check("idle 0 never auto-fades", w.Find("c1")->shown);
+    check("idle 1 shortens the timeout", w.Apply(Parse("idle 1"), 20, err) && w.idle_s == 1);
+    w.Find("c1")->idle_at = 20;
+    w.Find("c1")->shown = true;
+    w.Tick(21.01);
+    check("...and hides after that", !w.Find("c1")->shown);
     w.worn = false;
     w.Find("c1")->shown = true, w.Find("c1")->alpha = 1;
     w.Tick(40);
@@ -93,6 +107,26 @@ static void world() {
     }
     check("a ninth is refused", !many.Apply(Parse("show overflow"), 1, err) && err == "busy");
     check("colours are not Together's teal", SlotColour(0)[0] > 0.18f && SlotColour(0)[1] > 0.8f);
+
+    World glide;
+    PanelPose pose;
+    pose.ok = true;
+    pose.abs = {{{1, 0, 0, 0}, {0, 1, 0, 1.5}, {0, 0, 1, -1}}};  // panel centre at (0, 1.5, -1)
+    pose.surface.metres = 2, pose.surface.width = 16, pose.surface.height = 9;
+    glide.SetPanel("frametop.screen.0", pose);
+    check("show for a mixed glide", glide.Apply(Parse("show c1"), 0, err));
+    check("start on the panel centre",
+          glide.Apply(Parse("move c1 panel frametop.screen.0 0.5 0.5 ms 0"), 0, err));
+    Target on = glide.AtTarget(*glide.Find("c1"), 0.01);
+    check("...panel UV is 0.5,0.5", on.kind == Where::kPanel && near(on.x, 0.5, 1e-6) && near(on.y, 0.5, 1e-6));
+    check("glide to a room point", glide.Apply(Parse("move c1 room 2 1.5 -1 ms 1000"), 1, err));
+    Target midg = glide.AtTarget(*glide.Find("c1"), 1.5);
+    // Panel centre is (0, 1.5, -1); UV-as-metres would mix 0.5 with 2 and land near x=1.25.
+    check("mixed glide interpolates standing metres (not panel UV)",
+          midg.kind == Where::kRoom && near(midg.x, 1.0, 0.08) && near(midg.y, 1.5, 0.08) &&
+              near(midg.z, -1, 0.08) && std::fabs(midg.x - 1.25) > 0.1);
+    Target arrived = glide.AtTarget(*glide.Find("c1"), 2.1);
+    check("...arrives in the room", arrived.kind == Where::kRoom && near(arrived.x, 2, 1e-6) && near(arrived.z, -1, 1e-6));
 }
 
 static void surface() {

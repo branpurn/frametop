@@ -4,8 +4,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-ALL_TIERS = ("observe", "present", "layout", "clipboard", "input")
-DEFAULT_TIERS = ("observe", "present", "layout")
+ALL_TIERS = ("observe", "present", "space3d", "layout", "clipboard", "input")
+DEFAULT_TIERS = ("observe", "present", "space3d", "layout")
 DEFAULT_IDLE_S = 30.0
 DEFAULT_CLIENT_ID = "mcp"
 DEFAULT_CLIENT_LABEL = "AI"
@@ -85,7 +85,7 @@ def settings_from_file(path: Path) -> dict:
         want = {str(t).strip().lower() for t in data["tiers"]}
         out["tiers"] = tuple(t for t in ALL_TIERS if t in want) or DEFAULT_TIERS
     idle = data.get("idle_timeout_s")
-    if isinstance(idle, (int, float)) and idle > 0:
+    if isinstance(idle, (int, float)) and idle >= 0:
         out["idle_timeout_s"] = float(idle)
     label = data.get("client_label")
     if isinstance(label, str) and label.strip():

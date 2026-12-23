@@ -5,11 +5,14 @@ from pathlib import Path
 from .config import kill_path
 
 OBSERVE = frozenset({
-    "status", "panels", "windows", "head_pose", "capture",
+    "status", "panels", "windows", "head_pose", "capture", "play_space",
 })
 PRESENT = frozenset({
     "cursor_show", "cursor_hide", "cursor_move", "cursor_point", "cursor_state",
     "cursor_label", "notice",
+})
+SPACE3D = frozenset({
+    "space3d_cursor_move", "space3d_spawn", "space3d_update", "space3d_remove", "space3d_list",
 })
 LAYOUT = frozenset({
     "window_float", "window_dock", "window_activate", "window_close", "window_resize",
@@ -21,6 +24,7 @@ INPUT = frozenset({"panel_click", "panel_scroll", "type_text", "keys"})
 TOOL_TIER = {
     **{name: "observe" for name in OBSERVE},
     **{name: "present" for name in PRESENT},
+    **{name: "space3d" for name in SPACE3D},
     **{name: "layout" for name in LAYOUT},
     **{name: "clipboard" for name in CLIPBOARD},
     **{name: "input" for name in INPUT},

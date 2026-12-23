@@ -1,6 +1,7 @@
 """FastMCP tools. additionalProperties is forced off; unknown keys never reach I/O."""
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 from typing import Annotated, Literal
@@ -9,8 +10,12 @@ import jsonschema
 from pydantic import Field
 
 from . import __version__, protocol
+from . import playspace as playspace_mod
+from . import space3d as space3d_proto
+from . import staging
 from .audit import AuditLog, extra_for
 from .backend import FrametopBackend
+from .config import DEFAULT_TIERS
 from .permissions import LAYOUT_CURSOR, TOOL_TIER, KillSwitch, deny_reason
 from .sdk import load as load_mcp
 from .urls import validate as validate_url
@@ -38,6 +43,11 @@ StateName = Literal["idle", "moving", "pointing", "acting", "thinking", "waiting
 PinWhere = Literal["left", "right", "head", "dashboard", "none"]
 MouseButton = Literal["left", "right", "middle"]
 Room = tuple[Number, Number, Number]
+Primitive = Literal["box", "sphere", "cylinder", "cone", "plane"]
+Rgb = tuple[Number, Number, Number]
+EntityId = Annotated[int, Field(strict=True, ge=1, le=1_000_000)]
+Opacity = Annotated[float, Field(strict=True, ge=0, le=1)]
+ModelPath = Annotated[str, Field(strict=True, min_length=1, max_length=512)]
 
 # linux/input-event-codes.h names the keys tool sends as kbkey, never a shell.
 EVDEV = {
@@ -171,7 +181,7 @@ def _key_code(name: str) -> int:
 
 
 def create_server(backend: FrametopBackend, *,
-                  tiers: tuple[str, ...] = ("observe", "present", "layout"),
+                  tiers: tuple[str, ...] = DEFAULT_TIERS,
                   client_id: str = "mcp",
                   client_label: str = "AI",
                   kill: KillSwitch | None = None,
@@ -194,9 +204,13 @@ def create_server(backend: FrametopBackend, *,
             server.settings.port = port
             if hasattr(server.settings, "streamable_http_path"):
                 server.settings.streamable_http_path = streamable_http_path
-    del idle_timeout_s
+    idle_sent = False
 
     async def gate(name: str) -> None:
+        nonlocal idle_sent
+        if not idle_sent:
+            idle_sent = True
+            await backend.aicursor_ask(protocol.encode_idle(idle_timeout_s))
         reason = deny_reason(name, enabled, kill.revoked())
         if reason == "revoked":
             await backend.cursor_kill()
@@ -584,6 +598,147 @@ def create_server(backend: FrametopBackend, *,
                 "notches": notches, "horizontal": horizontal}
         return await finish("panel_scroll", data)
 
+    async def collect_play() -> dict:
+        head = _parse_head(await backend.pointer_ask("head"))
+        if head is None:
+            head = _parse_head(await backend.screens_ask("head"))
+        listing = _parse_screens(await backend.screens_ask("screens"))
+        panels = []
+        if listing:
+            for item in listing["panels"]:
+                got = _parse_get(await backend.screens_ask(f"get {item['index']}"), item["index"])
+                row = dict(item)
+                if got:
+                    row.update(got)
+                panels.append(row)
+        live_ok, live_payload = protocol.parse_reply(await backend.space3d_ask("chaperone"))
+        live = live_payload if live_ok and isinstance(live_payload, dict) else None
+        data = playspace_mod.merge_live(playspace_mod.from_file(), live)
+        data["head"] = playspace_mod.facing_from_head(head)
+        data["panels"] = panels
+        return data
+
+    async def space3d_status() -> tuple[bool, dict | None]:
+        ok, payload = protocol.parse_reply(await backend.space3d_ask(space3d_proto.encode_status()))
+        body = payload if isinstance(payload, dict) else None
+        up = bool(ok and body and body.get("available"))
+        return up, body
+
+    async def stage_cursor(xyz, duration_ms: int, who: str) -> tuple[dict, bool]:
+        play = await collect_play()
+        placed = staging.resolve_placement(xyz, play.get("head"), play.get("polygon"), play.get("panels"))
+        pos = placed["xyz"]
+        up, _ = await space3d_status()
+        if up:
+            await backend.space3d_ask(space3d_proto.encode_cursor_move(pos[0], pos[1], pos[2], duration_ms))
+        else:
+            await backend.show_acting(who, None, 0.5, 0.5, client_label, duration_ms)
+            await backend.aicursor_ask(protocol.encode_move_room(who, pos[0], pos[1], pos[2], duration_ms))
+        if duration_ms:
+            await asyncio.sleep(duration_ms / 1000.0)
+        placed["cursor"] = "space3d" if up else "aicursor"
+        return placed, up
+
+    async def play_space_tool() -> CallToolResult:
+        """Standing-universe play space: floor, chaperone rectangle, head, panel poses."""
+        await gate("play_space")
+        data = await collect_play()
+        data.setdefault("ok", True)
+        data["version"] = __version__
+        return await finish("play_space", data)
+
+    async def space3d_cursor_move_tool(x: Number, y: Number, z: Number,
+                                       duration_ms: Ms = protocol.MS_DEFAULT,
+                                       client_id: ClientId = "mcp") -> CallToolResult:
+        """Glide the 3D cursor in standing-space metres. Falls back to ft-aicursor room."""
+        await gate("space3d_cursor_move")
+        up, _ = await space3d_status()
+        if up:
+            reply = await backend.space3d_ask(space3d_proto.encode_cursor_move(x, y, z, duration_ms))
+            ok, payload = protocol.parse_reply(reply)
+            if not ok:
+                await fail("space3d_cursor_move", str(payload))
+            body = payload if isinstance(payload, dict) else {"ok": True, "xyz": [x, y, z]}
+            body["available"] = True
+            return await finish("space3d_cursor_move", body)
+        await backend.aicursor_ask(protocol.encode_move_room(client_id, x, y, z, duration_ms))
+        return await finish("space3d_cursor_move",
+                            {"ok": True, "available": False, "fallback": "aicursor", "xyz": [x, y, z]})
+
+    async def space3d_spawn_tool(kind: Primitive | None = None, model: ModelPath | None = None,
+                                 xyz: Room | None = None, scale: Room | None = None,
+                                 rotation: Room | None = None, color: Rgb | None = None,
+                                 opacity: Opacity | None = None, label: LabelText | None = None,
+                                 duration_ms: Ms = protocol.MS_DEFAULT,
+                                 client_id: ClientId = "mcp") -> CallToolResult:
+        """Glide the 3D cursor to the spot, then spawn a primitive or a local usd/gltf model."""
+        await gate("space3d_spawn")
+        if (kind is None) == (model is None):
+            await fail("space3d_spawn", "exactly one of kind or model")
+        placed, up = await stage_cursor(xyz, duration_ms, client_id)
+        pos = placed["xyz"]
+        if not up:
+            data = {"ok": True, "available": False, "spawned": False,
+                    "xyz": pos, "staging": placed, "reason": "framespace not installed"}
+            return await finish("space3d_spawn", data)
+        cmd = space3d_proto.encode_spawn(kind=kind, model=model, xyz=pos, scale=scale,
+                                         rotation=rotation, color=color, opacity=opacity, label=label)
+        reply = await backend.space3d_ask(cmd)
+        ok, payload = protocol.parse_reply(reply)
+        if not ok:
+            await fail("space3d_spawn", str(payload))
+        body = payload if isinstance(payload, dict) else {"ok": True}
+        body["available"] = True
+        body["spawned"] = True
+        body["xyz"] = pos
+        body["staging"] = placed
+        return await finish("space3d_spawn", body)
+
+    async def space3d_update_tool(id: EntityId, xyz: Room | None = None, scale: Room | None = None,
+                                  rotation: Room | None = None, color: Rgb | None = None,
+                                  opacity: Opacity | None = None,
+                                  label: LabelText | None = None) -> CallToolResult:
+        """Move, rotate, scale, recolor or fade a spawned 3D entity."""
+        await gate("space3d_update")
+        up, _ = await space3d_status()
+        if not up:
+            return await finish("space3d_update", space3d_proto.unavailable())
+        cmd = space3d_proto.encode_update(id, xyz=xyz, scale=scale, rotation=rotation,
+                                          color=color, opacity=opacity, label=label)
+        reply = await backend.space3d_ask(cmd)
+        ok, payload = protocol.parse_reply(reply)
+        if not ok:
+            await fail("space3d_update", str(payload))
+        body = payload if isinstance(payload, dict) else {"ok": True, "id": id}
+        body["available"] = True
+        return await finish("space3d_update", body)
+
+    async def space3d_remove_tool(id: EntityId) -> CallToolResult:
+        """Remove a spawned 3D entity."""
+        await gate("space3d_remove")
+        up, _ = await space3d_status()
+        if not up:
+            return await finish("space3d_remove", space3d_proto.unavailable())
+        reply = await backend.space3d_ask(space3d_proto.encode_remove(id))
+        ok, payload = protocol.parse_reply(reply)
+        if not ok:
+            await fail("space3d_remove", str(payload))
+        return await finish("space3d_remove", {"ok": True, "id": id, "available": True})
+
+    async def space3d_list_tool() -> CallToolResult:
+        """List spawned 3D entities. Empty and available=false when FrameSpace is down."""
+        await gate("space3d_list")
+        up, _ = await space3d_status()
+        if not up:
+            return await finish("space3d_list", {**space3d_proto.unavailable(), "entities": []})
+        reply = await backend.space3d_ask(space3d_proto.encode_list())
+        ok, payload = protocol.parse_reply(reply)
+        if not ok:
+            await fail("space3d_list", str(payload))
+        body = payload if isinstance(payload, dict) else {"ok": True, "entities": []}
+        body["available"] = True
+        return await finish("space3d_list", body)
+
     register("status", status_tool)
     register("panels", panels_tool)
     register("windows", windows_tool)
@@ -612,4 +767,10 @@ def create_server(backend: FrametopBackend, *,
     register("keys", keys_tool)
     register("panel_click", panel_click_tool)
     register("panel_scroll", panel_scroll_tool)
+    register("play_space", play_space_tool)
+    register("space3d_cursor_move", space3d_cursor_move_tool)
+    register("space3d_spawn", space3d_spawn_tool)
+    register("space3d_update", space3d_update_tool)
+    register("space3d_remove", space3d_remove_tool)
+    register("space3d_list", space3d_list_tool)
     return server

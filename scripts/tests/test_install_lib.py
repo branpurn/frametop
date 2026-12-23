@@ -27,6 +27,7 @@ UNITS = [("power/frametop-power.service", None), ("pointer/helper/frametop-point
          ("together/frametop-room-points.service", None), ("together/frametop-room-move.service", None),
          ("together/frametop-room-gaze.service", None),
          ("mcp/systemd/ft-aicursor.service", "frametop-aicursor.service"),
+         ("mcp/systemd/ft-space3d.service", "frametop-space3d.service"),
          ("mcp/systemd/ft-mcp.service", "frametop-mcp.service")]
 ENTRIES = [("gaze/bench/ft-gazebench.desktop", "frametop-gazebench.desktop"),
            ("gaze/rec/ft-eyerec.desktop", "frametop-eyerec.desktop"),

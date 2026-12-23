@@ -144,6 +144,18 @@ def encode_quit() -> str:
     return "quit"
 
 
+def encode_idle(seconds) -> str:
+    try:
+        s = float(seconds)
+    except (TypeError, ValueError):
+        raise ProtocolError("bad idle") from None
+    if not 0 <= s <= 86400:
+        raise ProtocolError("idle must be 0..86400")
+    if s == int(s):
+        return f"idle {int(s)}"
+    return f"idle {_fmt(s)}"
+
+
 def encode_json(cmd: str, **fields) -> str:
     """JSON alternative: a datagram that starts with {."""
     body = {"cmd": cmd}

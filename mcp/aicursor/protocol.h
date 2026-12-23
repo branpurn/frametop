@@ -7,6 +7,7 @@
 //   state ID idle|moving|pointing|acting|thinking|waiting
 //   label ID TEXT
 //   color ID R G B
+//   idle SECONDS
 //   kill    unkill    status    quit
 //
 // ID is [A-Za-z][A-Za-z0-9._-]{0,31}. KEY is a SteamVR overlay key (printable ASCII, no space).
@@ -19,6 +20,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -28,7 +30,7 @@ namespace aicursor {
 constexpr int kIdMax = 32, kLabelMax = 24, kKeyMax = 127, kMsMax = 10000, kMsDefault = 200;
 constexpr int kClientsMax = 8;
 
-enum class Kind { kBad, kShow, kHide, kMove, kState, kLabel, kColor, kKill, kUnkill, kStatus, kQuit };
+enum class Kind { kBad, kShow, kHide, kMove, kState, kLabel, kColor, kKill, kUnkill, kStatus, kQuit, kIdle };
 enum class Where { kNone, kPanel, kRoom };
 enum class Visual { kIdle, kMoving, kPointing, kActing, kThinking, kWaiting };
 
@@ -135,6 +137,14 @@ inline Command ParseLine(const std::string &text) {
     if (cmd == "unkill") return w.size() == 1 ? Just(Kind::kUnkill) : Bad("args");
     if (cmd == "status") return w.size() == 1 ? Just(Kind::kStatus) : Bad("args");
     if (cmd == "quit") return w.size() == 1 ? Just(Kind::kQuit) : Bad("args");
+    if (cmd == "idle") {
+        if (w.size() != 2) return Bad("args");
+        double s;
+        if (!ParseDouble(w[1], s) || s < 0 || s > 86400) return Bad("idle");
+        Command c;
+        c.kind = Kind::kIdle, c.x = s;
+        return c;
+    }
     if (cmd == "show") {
         if (w.size() < 2 || !IdOk(w[1])) return Bad("id");
         Command c;
@@ -219,6 +229,13 @@ inline Command ParseJson(const std::string &text) {
     if (cmd == "unkill") return Just(Kind::kUnkill);
     if (cmd == "status") return Just(Kind::kStatus);
     if (cmd == "quit") return Just(Kind::kQuit);
+    if (cmd == "idle") {
+        Command c;
+        c.kind = Kind::kIdle;
+        const double s = v["seconds"].type == json::Value::kNumber ? v["seconds"].number : v["s"].number;
+        if (!std::isfinite(s) || s < 0 || s > 86400) return Bad("idle");
+        return c.x = s, c;
+    }
     Command c;
     c.id = id_of();
     if (cmd == "show") {

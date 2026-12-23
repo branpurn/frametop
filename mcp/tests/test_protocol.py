@@ -22,6 +22,8 @@ class Protocol(unittest.TestCase):
         self.assertEqual(P.encode_state("c1", "pointing"), "state c1 pointing")
         self.assertEqual(P.encode_label("c1", "AI helper"), "label c1 AI helper")
         self.assertEqual(P.encode_kill(), "kill")
+        self.assertEqual(P.encode_idle(0), "idle 0")
+        self.assertEqual(P.encode_idle(30), "idle 30")
         self.assertTrue(P.encode_json("move", id="c1", panel="frametop.screen.0",
                                       x=0.5, y=0.25, ms=200).startswith("{"))
 

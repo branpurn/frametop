@@ -2,10 +2,11 @@
 // (mcp/docs/rfc.md). Background only: it never starts SteamVR, never owns the 3D mouse, and
 // --probe draws nothing so the protocol and the glide can be tested offline.
 //
-//   ft-aicursor [--socket NAME] [--probe]
+//   ft-aicursor [--socket NAME] [--probe] [--idle-timeout SECONDS]
 //
-//   --socket NAME   its own socket (ft_aicursor)
-//   --probe         no SteamVR; `status` is what would be drawn
+//   --socket NAME            its own socket (ft_aicursor)
+//   --probe                  no SteamVR; `status` is what would be drawn
+//   --idle-timeout SECONDS   auto-fade; 0 disables. FT_AICURSOR_IDLE_S otherwise, default 30.
 //
 // Datagrams on @ft_aicursor: show, hide, move, state, label, color, kill, unkill, status, quit
 // (mcp/aicursor/protocol.h).
@@ -18,9 +19,11 @@
 #endif
 
 #include <cerrno>
+#include <cmath>
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <poll.h>
 #include <string>
@@ -40,15 +43,29 @@ double Now() {
 struct Args {
     std::string socket = FT_SOCK_AICURSOR;
     bool probe = false;
+    double idle_s = aicursor::kIdleS;
 };
 
+bool ParseIdle(const char *s, double &out) {
+    if (!s || !*s) return false;
+    char *end = nullptr;
+    const double v = std::strtod(s, &end);
+    if (!end || *end || !std::isfinite(v) || v < 0 || v > 86400) return false;
+    return out = v, true;
+}
+
 bool Read(int argc, char **argv, Args &args) {
+    if (const char *env = std::getenv("FT_AICURSOR_IDLE_S")) ParseIdle(env, args.idle_s);
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         const char *next = i + 1 < argc ? argv[i + 1] : nullptr;
         if (a == "--probe") args.probe = true;
         else if (a == "--socket" && next) args.socket = next, ++i;
-        else return false;
+        else if ((a == "--idle-timeout" || a == "--idle") && next) {
+            if (!ParseIdle(next, args.idle_s)) return false;
+            ++i;
+        } else
+            return false;
     }
     return true;
 }
@@ -82,7 +99,8 @@ struct Sock {
 
 int main(int argc, char **argv) {
     Args args;
-    if (!Read(argc, argv, args)) return std::fprintf(stderr, "usage: ft-aicursor [--socket NAME] [--probe]\n"), 2;
+    if (!Read(argc, argv, args))
+        return std::fprintf(stderr, "usage: ft-aicursor [--socket NAME] [--probe] [--idle-timeout SECONDS]\n"), 2;
     struct sigaction stop = {};
     stop.sa_handler = Stop;
     sigaction(SIGINT, &stop, nullptr);
@@ -94,6 +112,7 @@ int main(int argc, char **argv) {
     if (!sock.Open(args.socket, err)) return std::fprintf(stderr, "ft-aicursor: %s\n", err.c_str()), 1;
 
     aicursor::World world;
+    world.idle_s = args.idle_s;
 #ifndef FT_PROBE_ONLY
     aicursor::Draw draw;
 #endif

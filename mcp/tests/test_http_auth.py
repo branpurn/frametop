@@ -40,7 +40,7 @@ class HttpAuth(unittest.TestCase):
                 self.assertEqual(health.status_code, 200)
                 body = health.json()
                 self.assertIs(body["ok"], True)
-                self.assertEqual(body["version"], "1.0.0")
+                self.assertEqual(body["version"], "1.1.0")
                 self.assertNotIn("token", health.text)
                 missing = await client.get("/mcp")
                 self.assertEqual(missing.status_code, 401)

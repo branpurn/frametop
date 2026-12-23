@@ -8,6 +8,7 @@ PartOf=frametop-mcp.service
 [Service]
 # In the container it was built in. It joins SteamVR only when a client is shown, and
 # doesn't start it or keep it running. It never owns the 3D mouse.
+# Idle fade: --idle-timeout / FT_AICURSOR_IDLE_S (seconds; 0 disables; default 30).
 ExecStartPre=-/usr/bin/pkill -x ft-aicursor
 ExecStart=@REPO@/scripts/in-box @REPO@/mcp/build/ft-aicursor
 ExecStopPost=-/usr/bin/pkill -x ft-aicursor

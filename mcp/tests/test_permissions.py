@@ -15,8 +15,10 @@ TIERS = ("observe", "present", "layout")
 class Permissions(unittest.TestCase):
     def test_default_tiers_block_clipboard_and_input(self):
         self.assertIsNone(deny_reason("status", TIERS, False))
+        self.assertIsNone(deny_reason("play_space", TIERS, False))
         self.assertIsNone(deny_reason("cursor_move", TIERS, False))
         self.assertIsNone(deny_reason("spin_to", TIERS, False))
+        self.assertIn("space3d", deny_reason("space3d_spawn", TIERS, False))
         self.assertIn("clipboard", deny_reason("clipboard_get", TIERS, False))
         self.assertIn("input", deny_reason("type_text", TIERS, False))
 

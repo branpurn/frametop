@@ -246,7 +246,7 @@ Moved to [reference-features.md](reference-features.md#remote-desktop-over-vnc).
 
 A floating AI cursor and an MCP server, off until `mcp/install.sh on`. They never start SteamVR and never own the 3D mouse. See [mcp/README.md](../mcp/README.md) and [mcp/docs/rfc.md](../mcp/docs/rfc.md).
 
-`ft-aicursor` draws one diamond and a label pill per client (`frametop.aicursor.<id>`, sort order 31) and listens on `@ft_aicursor`. `ft-mcp` speaks stdio or loopback Streamable HTTP. Default tools are observe, present, and layout; clipboard and input stay off. `ft-mcp-ctl revoke` hides every AI cursor.
+`ft-aicursor` draws one diamond and a label pill per client (`frametop.aicursor.<id>`, sort order 31) and listens on `@ft_aicursor`. Idle fade is 30 s (`--idle-timeout` / `FT_AICURSOR_IDLE_S`; `0` disables). `ft-space3d` is the optional FrameSpace bridge on `@ft_space3d` (`frametop-space3d.service`, not enabled with the desktop). `ft-mcp` speaks stdio or loopback Streamable HTTP. Default tools are observe, present, space3d, and layout; clipboard and input stay off. `play_space` reads the SteamVR Chaperone file. `space3d_spawn` glides the cursor first. `ft-mcp-ctl revoke` hides every AI cursor.
 
 ## Limits
 

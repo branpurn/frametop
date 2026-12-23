@@ -176,6 +176,11 @@ def items(root, env=os.environ):
         P("ft-aicursor-probe", "mcp/aicursor/ft-aicursor.cpp", flags=f"{CXX} -DFT_PROBE_ONLY", test=False),
         Check("mcp/tests/aicursor_probe.py", ("python3", "mcp/tests/aicursor_probe.py", "build/tests/ft-aicursor-probe"),
               needs=("ft-aicursor-probe",), watch=("mcp", "conf")),
+        # FrameSpace 3D bridge: protocol, standing<->scene, SOCK_SEQPACKET mock server
+        single("mcp/tests/space3d-test.cpp", f"{CXX} -pthread"),
+        P("ft-space3d-probe", "mcp/space3d/ft-space3d.cpp", flags=CXX, test=False),
+        Check("mcp/tests/space3d_probe.py", ("python3", "mcp/tests/space3d_probe.py", "build/tests/ft-space3d-probe"),
+              needs=("ft-space3d-probe",), watch=("mcp", "conf")),
         # the room's voices: the jitter buffer, where a voice is heard from, the Opus codec and the mix
         P("together-voice-test", "together/tests/voice-test.cpp", "together/voice/codec.cpp",
           "together/voice/voices.cpp", flags=ASAN, libs="-lopus"),

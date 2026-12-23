@@ -13,6 +13,7 @@ from frametop_mcp.config import parse_http, parse_tiers  # noqa: E402
 class Config(unittest.TestCase):
     def test_parse_tiers_drops_unknown(self):
         self.assertEqual(parse_tiers("observe,input,nope"), ("observe", "input"))
+        self.assertEqual(parse_tiers("observe,space3d"), ("observe", "space3d"))
         self.assertEqual(parse_tiers(""), ())
 
     def test_parse_http_defaults_path_and_omitted_host(self):

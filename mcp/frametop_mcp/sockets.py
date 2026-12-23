@@ -9,6 +9,7 @@ from conf import ftipc
 
 from . import capture as capture_mod
 from . import protocol
+from . import space3d as space3d_proto
 from .backend import FrametopBackend
 from .urls import validate as validate_url
 
@@ -16,6 +17,7 @@ SOCK_SCREENS = "ft_screens"
 SOCK_FLOAT = "frametop_float"
 SOCK_POINTER = "ft_pointer_helper"
 SOCK_AICURSOR = protocol.SOCK
+SOCK_SPACE3D = space3d_proto.SOCK
 SOCK_RELAY = "frametop_relay"
 
 DESKTOP_RE = re.compile(r"^[A-Za-z0-9._-]+(\.desktop)?$")
@@ -50,6 +52,9 @@ class FtipcBackend(FrametopBackend):
 
     async def aicursor_ask(self, cmd: str) -> str | None:
         return await self._ask(SOCK_AICURSOR, cmd)
+
+    async def space3d_ask(self, cmd: str) -> str | None:
+        return await self._ask(SOCK_SPACE3D, cmd)
 
     async def relay_ask(self, cmd: str) -> str | None:
         return await self._ask(SOCK_RELAY, cmd)

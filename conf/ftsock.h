@@ -36,6 +36,7 @@
 #define FT_SOCK_ROOMPANELS "ft_roompanels"     /* ft-roompanels (together/ft-roompanels) */
 #define FT_SOCK_ROOMPOINTS "ft_roompoints"     /* ft-roompoints (together/ft-roompoints.cpp) */
 #define FT_SOCK_AICURSOR "ft_aicursor"         /* ft-aicursor (mcp/aicursor/): the floating AI cursor */
+#define FT_SOCK_SPACE3D "ft_space3d"           /* ft-space3d (mcp/space3d/): optional FrameSpace bridge */
 #define FT_SOCK_FRUNNER "ft_frunner"           /* frunner (frunner/) */
 #define FT_SOCK_SPOTPANEL "ft_spotpanel"       /* frunner's panel (frunner/ft-spotpanel.cpp) */
 #define FT_SOCK_DASHPATCH "ft_dashpatch"       /* ft-dashpatch (pointer/dashpatch/) */
