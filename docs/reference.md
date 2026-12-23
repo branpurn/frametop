@@ -242,6 +242,12 @@ Moved to [reference-features.md](reference-features.md#hand-tracking-experimenta
 
 Moved to [reference-features.md](reference-features.md#remote-desktop-over-vnc).
 
+## Frametop MCP (opt-in)
+
+A floating AI cursor and an MCP server, off until `mcp/install.sh on`. They never start SteamVR and never own the 3D mouse. See [mcp/README.md](../mcp/README.md) and [mcp/docs/rfc.md](../mcp/docs/rfc.md).
+
+`ft-aicursor` draws one diamond and a label pill per client (`frametop.aicursor.<id>`, sort order 31) and listens on `@ft_aicursor`. `ft-mcp` speaks stdio or loopback Streamable HTTP. Default tools are observe, present, and layout; clipboard and input stay off. `ft-mcp-ctl revoke` hides every AI cursor.
+
 ## Limits
 
 - A controller button can't show hidden screens; a mapped mouse or keyboard button can.
