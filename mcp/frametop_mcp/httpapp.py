@@ -31,12 +31,16 @@ def wrap_http(inner: ASGIApp, token: str, version: str = __version__) -> Starlet
     async def healthz(_request: Request) -> JSONResponse:
         return JSONResponse({"ok": True, "version": version})
 
+    # A mounted app's lifespan is not run by the parent, and the Streamable HTTP
+    # session manager only starts in its app's lifespan. Run the inner one here.
+    lifespan = getattr(getattr(inner, "router", None), "lifespan_context", None)
     return Starlette(
         routes=[
             Route("/healthz", healthz, methods=["GET"]),
             Mount("/", app=inner),
         ],
         middleware=[Middleware(BearerGate, token=token)],
+        lifespan=lifespan,
     )
 
 

@@ -56,5 +56,29 @@ class HttpAuth(unittest.TestCase):
         asyncio.run(run())
 
 
+class HttpLifespan(unittest.TestCase):
+    def test_inner_lifespan_runs(self):
+        if httpx is None or wrap_http is None:
+            self.skipTest("httpx/starlette not installed")
+        from starlette.applications import Starlette as _S
+        from contextlib import asynccontextmanager
+        ran = []
+
+        @asynccontextmanager
+        async def life(_app):
+            ran.append("start")
+            yield
+            ran.append("stop")
+
+        app = wrap_http(_S(lifespan=life), "a" * 64)
+
+        async def run():
+            async with app.router.lifespan_context(app):
+                self.assertEqual(ran, ["start"])
+            self.assertEqual(ran, ["start", "stop"])
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()
