@@ -25,7 +25,9 @@ UNITS = [("power/frametop-power.service", None), ("pointer/helper/frametop-point
          ("together/frametop-room-panels.service", None), ("together/frametop-room-voice.service", None),
          ("together/frametop-room-away.service", None), ("together/frametop-room-input.service", None),
          ("together/frametop-room-points.service", None), ("together/frametop-room-move.service", None),
-         ("together/frametop-room-gaze.service", None)]
+         ("together/frametop-room-gaze.service", None),
+         ("mcp/systemd/ft-aicursor.service", "frametop-aicursor.service"),
+         ("mcp/systemd/ft-mcp.service", "frametop-mcp.service")]
 ENTRIES = [("gaze/bench/ft-gazebench.desktop", "frametop-gazebench.desktop"),
            ("gaze/rec/ft-eyerec.desktop", "frametop-eyerec.desktop"),
            ("hands/rec/ft-handrec.desktop", "frametop-handrec.desktop"),
@@ -38,7 +40,8 @@ ENTRIES = [("gaze/bench/ft-gazebench.desktop", "frametop-gazebench.desktop"),
 USERS = ["power/run.sh", "pointer/helper/run.sh", "keyboard/run.sh", "pointer/dashpatch/run.sh", "gaze/run.sh",
          "voice/run.sh", "hands/run.sh", "hands/pcvr/install.sh", "desktops.sh", "gaze/bench/install.sh", "gaze/rec/install.sh",
          "hands/rec/install.sh", "gaze/probe/install.sh", "display-settings/install.sh", "tour/install.sh",
-         "settings/install.sh", "menu/install.sh", "together/run.sh", "camrec/install.sh"]
+         "settings/install.sh", "menu/install.sh", "together/run.sh", "camrec/install.sh",
+         "mcp/install.sh"]
 
 STUB = '#!/bin/sh\nprintf "%s %s\\n" "$(basename "$0")" "$*" >>"$STUB_LOG"\n'
 REFUSE = '#!/bin/sh\necho "$(basename "$0") is not for tests" >&2\nexit 99\n'

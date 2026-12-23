@@ -171,6 +171,11 @@ def items(root, env=os.environ):
         # where the others point: which word stands, which panel here shows the room's, where on it, and the
         # mark's picture
         P("together-points-test", "together/tests/points-test.cpp", flags=ASAN),
+        # floating AI cursor: protocol, glide, pictures; --probe on a binary with no OpenVR
+        single("mcp/tests/aicursor-test.cpp", CXX),
+        P("ft-aicursor-probe", "mcp/aicursor/ft-aicursor.cpp", flags=f"{CXX} -DFT_PROBE_ONLY", test=False),
+        Check("mcp/tests/aicursor_probe.py", ("python3", "mcp/tests/aicursor_probe.py", "build/tests/ft-aicursor-probe"),
+              needs=("ft-aicursor-probe",), watch=("mcp", "conf")),
         # the room's voices: the jitter buffer, where a voice is heard from, the Opus codec and the mix
         P("together-voice-test", "together/tests/voice-test.cpp", "together/voice/codec.cpp",
           "together/voice/voices.cpp", flags=ASAN, libs="-lopus"),

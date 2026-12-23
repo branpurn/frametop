@@ -1,7 +1,7 @@
 """ftipc: questions to Frametop's datagram sockets from Python, and their answers.
 
-Frametop's programs listen on abstract AF_UNIX datagram sockets ("@ft_screens", "@ft_floatd",
-...; conf/ftsock.h names the C side's). A question is one datagram from a socket of the asker's
+Frametop's programs listen on abstract AF_UNIX datagram sockets ("@ft_screens", "@frametop_float",
+"@ft_aicursor", ...; conf/ftsock.h names the C side's). A question is one datagram from a socket of the asker's
 own, and the answer one datagram back to it. The servers don't number their answers, so the
 client makes sure a late answer can't be taken for the next one:
 
